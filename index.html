@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grid Defense - Monster Waves</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #eee;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        #gameContainer {
+            max-width: 1100px;
+            width: 100%;
+        }
+        #hud {
+            background: rgba(22, 33, 62, 0.9);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 15px;
+            border: 2px solid #4ecca3;
+        }
+        .stat {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #aaa;
+            text-transform: uppercase;
+        }
+        .stat-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #4ecca3;
+        }
+        #canvas {
+            border: 3px solid #4ecca3;
+            border-radius: 10px;
+            display: block;
+            background: #0a1128;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(78, 204, 163, 0.3);
+        }
+        #buildMenu {
+            background: rgba(22, 33, 62, 0.9);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 10px;
+            border: 2px solid #4ecca3;
+        }
+        .build-btn {
+            background: linear-gradient(135deg, #4ecca3, #3da88a);
+            border: none;
+            padding: 10px 12px;
+            border-radius: 8px;
+            color: #0a1128;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 12px;
+            position: relative;
+        }
+        .build-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(78, 204, 163, 0.4);
+        }
+        .build-btn.selected {
+            background: linear-gradient(135deg, #e94560, #c73850);
+            color: white;
+            animation: pulse 1s infinite;
+        }
+        .build-btn:disabled {
+            background: #555;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 10px rgba(233, 69, 96, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(233, 69, 96, 0.8); }
+        }
+        .btn-icon {
+            font-size: 18px;
+            display: block;
+            margin-bottom: 3px;
+        }
+        #gameOver, #upgradePanel, #tutorial {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(22, 33, 62, 0.98);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            border: 3px solid #4ecca3;
+            box-shadow: 0 0 40px rgba(78, 204, 163, 0.6);
+            z-index: 1000;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        #gameOver {
+            border-color: #e94560;
+            box-shadow: 0 0 40px rgba(233, 69, 96, 0.6);
+        }
+        #gameOver h2 {
+            color: #e94560;
+            font-size: 36px;
+            margin-bottom: 20px;
+        }
+        #tutorial h2 {
+            color: #4ecca3;
+            font-size: 28px;
+            margin-bottom: 20px;
+        }
+        .tutorial-section {
+            text-align: left;
+            margin: 15px 0;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+        }
+        .tutorial-section h3 {
+            color: #4ecca3;
+            margin-bottom: 10px;
+        }
+        .tutorial-section p {
+            line-height: 1.6;
+            color: #ccc;
+        }
+        .action-btn {
+            background: linear-gradient(135deg, #4ecca3, #3da88a);
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            color: #0a1128;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+            transition: all 0.3s;
+        }
+        .action-btn:hover {
+            transform: scale(1.05);
+        }
+        .action-btn.red {
+            background: linear-gradient(135deg, #e94560, #c73850);
+            color: white;
+        }
+        #upgradePanel h3 {
+            color: #4ecca3;
+            margin-bottom: 15px;
+        }
+        .upgrade-btn {
+            background: linear-gradient(135deg, #ffd700, #ffed4e);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            color: #0a1128;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 5px;
+            transition: all 0.3s;
+        }
+        .upgrade-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(255, 215, 0, 0.4);
+        }
+        .upgrade-btn:disabled {
+            background: #555;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+        #rangeToggle {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(22, 33, 62, 0.9);
+            border: 2px solid #4ecca3;
+            padding: 8px 15px;
+            border-radius: 8px;
+            color: #4ecca3;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        #rangeToggle:hover {
+            background: rgba(78, 204, 163, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="hud">
+            <div class="stat">
+                <span class="stat-label">❤️ Base Health</span>
+                <span class="stat-value" id="health">100</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">💰 Gold</span>
+                <span class="stat-value" id="gold">150</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">⚡ Energy</span>
+                <span class="stat-value" id="energy">10/10</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">🌊 Wave</span>
+                <span class="stat-value" id="wave">0</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">👾 Enemies</span>
+                <span class="stat-value" id="enemies">0</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">📏 Grid Size</span>
+                <span class="stat-value" id="gridSize">8x8</span>
+            </div>
+        </div>
+        <div style="position: relative;">
+            <canvas id="canvas" width="900" height="600"></canvas>
+            <button id="rangeToggle">📡 Toggle Ranges</button>
+        </div>
+        <div id="buildMenu">
+            <button class="build-btn" data-type="wall" data-cost="15">
+                <span class="btn-icon">🧱</span>
+                Wall (15g)
+            </button>
+            <button class="build-btn" data-type="mine" data-cost="60">
+                <span class="btn-icon">⛏️</span>
+                Gold Mine (60g)
+            </button>
+            <button class="build-btn" data-type="generator" data-cost="80">
+                <span class="btn-icon">⚡</span>
+                Generator (80g)
+            </button>
+            <button class="build-btn" data-type="turret" data-cost="50">
+                <span class="btn-icon">🔫</span>
+                Turret (50g)
+            </button>
+            <button class="build-btn" data-type="cannon" data-cost="100">
+                <span class="btn-icon">💥</span>
+                Cannon (100g)
+            </button>
+            <button class="build-btn" data-type="laser" data-cost="150">
+                <span class="btn-icon">⚡</span>
+                Laser (150g)
+            </button>
+            <button class="build-btn" data-type="expand" data-cost="200" id="expandBtn">
+                <span class="btn-icon">📦</span>
+                Expand Grid (200g)
+            </button>
+            <button class="build-btn" id="startWave">
+                <span class="btn-icon">▶️</span>
+                Start Wave
+            </button>
+        </div>
+    </div>
+    
+    <div id="tutorial">
+        <h2>🎮 Welcome to Grid Defense!</h2>
+        
+        <div class="tutorial-section">
+            <h3>🎯 Objective</h3>
+            <p>Defend your base from waves of monsters! Build defenses, manage resources, and survive as long as possible.</p>
+        </div>
+        
+        <div class="tutorial-section">
+            <h3>🏗️ Building Structures</h3>
+            <p><strong>🧱 Walls (15g)</strong> - Block enemies and protect your base<br>
+            <strong>⛏️ Gold Mines (60g)</strong> - Generate 5 gold per wave (upgradeable)<br>
+            <strong>⚡ Generators (80g)</strong> - Produce energy for laser towers<br>
+            <strong>🔫 Turrets (50g)</strong> - Fast-firing defense towers<br>
+            <strong>💥 Cannons (100g)</strong> - Powerful long-range weapons<br>
+            <strong>⚡ Lasers (150g)</strong> - Energy-powered precision weapons</p>
+        </div>
+        
+        <div class="tutorial-section">
+            <h3>⬆️ Upgrades & Management</h3>
+            <p>• Click any building to upgrade it (max level 5)<br>
+            • Upgrades increase damage, range, health, or production<br>
+            • Sell buildings for 60% of their value<br>
+            • Use 📡 button to toggle weapon range display</p>
+        </div>
+        
+        <div class="tutorial-section">
+            <h3>🗺️ Expanding Territory</h3>
+            <p>• Start with a small 8x8 grid<br>
+            • Click "Expand Grid" to unlock new plots (200g each)<br>
+            • Locked plots shown with chains 🔒<br>
+            • Expand strategically to build more defenses</p>
+        </div>
+        
+        <div class="tutorial-section">
+            <h3>💡 Pro Tips</h3>
+            <p>• Build gold mines early for passive income<br>
+            • Use walls to slow enemies for your towers<br>
+            • Generators are needed to power laser towers<br>
+            • Upgrade weapons for better cost efficiency<br>
+            • Expand your grid before running out of space</p>
+        </div>
+        
+        <button class="action-btn" onclick="closeTutorial()">🚀 Start Playing!</button>
+    </div>
+
+    <div id="upgradePanel">
+        <h3 id="upgradeName"></h3>
+        <p id="upgradeInfo"></p>
+        <div id="upgradeButtons"></div>
+        <button class="action-btn red" onclick="closeUpgrade()">Close</button>
+    </div>
+
+    <div id="gameOver">
+        <h2>💀 Base Destroyed!</h2>
+        <p id="finalWave"></p>
+        <button class="action-btn" onclick="location.reload()">🔄 Play Again</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        const GRID_SIZE = 40;
+        let GRID_COLS = 8;
+        let GRID_ROWS = 8;
+        const MAX_GRID_COLS = 22;
+        const MAX_GRID_ROWS = 15;
+
+        const game = {
+            health: 100,
+            gold: 150,
+            energy: 10,
+            maxEnergy: 10,
+            wave: 0,
+            waveActive: false,
+            selectedBuild: null,
+            selectedBuilding: null,
+            showRanges: false,
+            unlockedCols: 8,
+            unlockedRows: 8
+        };
+
+        const base = { gridX: 1, gridY: Math.floor(GRID_ROWS / 2) };
+        let grid = Array(MAX_GRID_ROWS).fill().map(() => Array(MAX_GRID_COLS).fill(null));
+        const enemies = [];
+        const projectiles = [];
+        const particles = [];
+
+        // Show tutorial on first load
+        window.addEventListener('load', () => {
+            document.getElementById('tutorial').style.display = 'block';
+        });
+
+        function closeTutorial() {
+            document.getElementById('tutorial').style.display = 'none';
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 4;
+                this.vy = (Math.random() - 0.5) * 4;
+                this.life = 30;
+                this.color = color;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life--;
+                return this.life <= 0;
+            }
+
+            draw() {
+                ctx.globalAlpha = this.life / 30;
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, 3, 3);
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        class Building {
+            constructor(gridX, gridY, type) {
+                this.gridX = gridX;
+                this.gridY = gridY;
+                this.type = type;
+                this.level = 1;
+                this.health = this.getMaxHealth();
+                this.maxHealth = this.health;
+                this.shootCooldown = 0;
+                this.energyProduction = type === 'generator' ? 5 : 0;
+                this.goldProduction = type === 'mine' ? 5 : 0;
+                this.energyCost = type === 'laser' ? 1 : 0;
+            }
+
+            getMaxHealth() {
+                const base = { wall: 50, mine: 60, generator: 80, turret: 100, cannon: 120, laser: 100 };
+                return (base[this.type] || 100) * this.level;
+            }
+
+            getRange() {
+                const base = { turret: 120, cannon: 180, laser: 250 };
+                return (base[this.type] || 0) + (this.level - 1) * 30;
+            }
+
+            getDamage() {
+                const base = { turret: 10, cannon: 35, laser: 25 };
+                return (base[this.type] || 0) + (this.level - 1) * 10;
+            }
+
+            getUpgradeCost() {
+                const base = { wall: 20, mine: 75, generator: 100, turret: 60, cannon: 120, laser: 180 };
+                return Math.floor((base[this.type] || 50) * Math.pow(1.5, this.level - 1));
+            }
+
+            draw() {
+                const x = this.gridX * GRID_SIZE;
+                const y = this.gridY * GRID_SIZE;
+                
+                if (this.type === 'wall') {
+                    const colors = ['#8b7355', '#a08060', '#b59070'];
+                    ctx.fillStyle = colors[Math.min(this.level - 1, 2)];
+                    ctx.fillRect(x + 3, y + 3, GRID_SIZE - 6, GRID_SIZE - 6);
+                    ctx.strokeStyle = '#5c4a3a';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x + 3, y + 3, GRID_SIZE - 6, GRID_SIZE - 6);
+                    for (let i = 0; i < 3; i++) {
+                        ctx.beginPath();
+                        ctx.moveTo(x + 3, y + 3 + i * 11);
+                        ctx.lineTo(x + GRID_SIZE - 3, y + 3 + i * 11);
+                        ctx.stroke();
+                    }
+                } else if (this.type === 'mine') {
+                    const colors = ['#daa520', '#ffd700', '#ffed4e'];
+                    ctx.fillStyle = colors[Math.min(this.level - 1, 2)];
+                    ctx.fillRect(x + 4, y + 4, GRID_SIZE - 8, GRID_SIZE - 8);
+                    ctx.fillStyle = '#8b6914';
+                    ctx.fillRect(x + 8, y + 8, GRID_SIZE - 16, GRID_SIZE - 16);
+                    
+                    // Pickaxe icon
+                    ctx.strokeStyle = '#654321';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(x + GRID_SIZE/2 - 5, y + 12);
+                    ctx.lineTo(x + GRID_SIZE/2 + 5, y + 12);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(x + GRID_SIZE/2, y + 14);
+                    ctx.lineTo(x + GRID_SIZE/2, y + GRID_SIZE - 10);
+                    ctx.stroke();
+                    
+                    // Gold nuggets
+                    ctx.fillStyle = '#ffd700';
+                    ctx.beginPath();
+                    ctx.arc(x + 12, y + GRID_SIZE - 10, 3, 0, Math.PI * 2);
+                    ctx.arc(x + GRID_SIZE - 12, y + GRID_SIZE - 10, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.type === 'generator') {
+                    const colors = ['#ffd700', '#ffed4e', '#fffacd'];
+                    ctx.fillStyle = colors[Math.min(this.level - 1, 2)];
+                    ctx.fillRect(x + 5, y + 5, GRID_SIZE - 10, GRID_SIZE - 10);
+                    ctx.fillStyle = '#ff8c00';
+                    ctx.fillRect(x + 10, y + 10, GRID_SIZE - 20, GRID_SIZE - 20);
+                    
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.moveTo(x + GRID_SIZE/2, y + 10);
+                    ctx.lineTo(x + GRID_SIZE/2 - 4, y + GRID_SIZE/2);
+                    ctx.lineTo(x + GRID_SIZE/2 + 2, y + GRID_SIZE/2);
+                    ctx.lineTo(x + GRID_SIZE/2 - 2, y + GRID_SIZE - 10);
+                    ctx.lineTo(x + GRID_SIZE/2 + 5, y + GRID_SIZE/2 + 2);
+                    ctx.lineTo(x + GRID_SIZE/2, y + GRID_SIZE/2 + 2);
+                    ctx.fill();
+                } else if (this.type === 'turret') {
+                    const colors = ['#4ecca3', '#5fddba', '#70eed0'];
+                    ctx.fillStyle = colors[Math.min(this.level - 1, 2)];
+                    ctx.beginPath();
+                    ctx.arc(x + GRID_SIZE/2, y + GRID_SIZE/2, 12, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.fillStyle = '#2d8c6f';
+                    ctx.fillRect(x + GRID_SIZE/2 - 3, y + 8, 6, GRID_SIZE/2 - 8);
+                    
+                    for (let i = 0; i < this.level; i++) {
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(x + 8 + i * 6, y + GRID_SIZE - 8, 4, 4);
+                    }
+                } else if (this.type === 'cannon') {
+                    const colors = ['#e94560', '#ff5c78', '#ff7390'];
+                    ctx.fillStyle = colors[Math.min(this.level - 1, 2)];
+                    ctx.fillRect(x + 6, y + 10, GRID_SIZE - 12, GRID_SIZE - 20);
+                    ctx.fillStyle = '#8b1a2e';
+                    ctx.beginPath();
+                    ctx.arc(x + GRID_SIZE/2, y + GRID_SIZE/2, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.fillStyle = '#5c0f1d';
+                    ctx.fillRect(x + GRID_SIZE/2 - 5, y + 5, 10, 12);
+                    
+                    for (let i = 0; i < this.level; i++) {
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(x + 8 + i * 6, y + GRID_SIZE - 8, 4, 4);
+                    }
+                } else if (this.type === 'laser') {
+                    const colors = ['#9b59b6', '#b97fd1', '#d7a5ec'];
+                    ctx.fillStyle = colors[Math.min(this.level - 1, 2)];
+                    ctx.beginPath();
+                    ctx.moveTo(x + GRID_SIZE/2, y + 6);
+                    ctx.lineTo(x + GRID_SIZE - 6, y + GRID_SIZE/2);
+                    ctx.lineTo(x + GRID_SIZE/2, y + GRID_SIZE - 6);
+                    ctx.lineTo(x + 6, y + GRID_SIZE/2);
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(x + GRID_SIZE/2, y + GRID_SIZE/2, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    for (let i = 0; i < this.level; i++) {
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(x + 8 + i * 6, y + GRID_SIZE - 8, 4, 4);
+                    }
+                }
+
+                const healthPercent = this.health / this.maxHealth;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.fillRect(x + 3, y - 5, GRID_SIZE - 6, 4);
+                ctx.fillStyle = healthPercent > 0.5 ? '#4ecca3' : healthPercent > 0.25 ? '#ffa500' : '#e94560';
+                ctx.fillRect(x + 3, y - 5, (GRID_SIZE - 6) * healthPercent, 4);
+                
+                // Draw range if toggle is on
+                if (game.showRanges && this.getRange() > 0) {
+                    ctx.strokeStyle = 'rgba(78, 204, 163, 0.3)';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([5, 5]);
+                    ctx.beginPath();
+                    ctx.arc(x + GRID_SIZE/2, y + GRID_SIZE/2, this.getRange(), 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+            }
+
+            update() {
+                if (this.shootCooldown > 0) this.shootCooldown--;
+                
+                if (this.type !== 'wall' && this.type !== 'generator' && this.type !== 'mine' && this.shootCooldown === 0) {
+                    if (this.type === 'laser' && game.energy < this.energyCost) return;
+                    
+                    const x = this.gridX * GRID_SIZE + GRID_SIZE/2;
+                    const y = this.gridY * GRID_SIZE + GRID_SIZE/2;
+                    const range = this.getRange();
+                    
+                    const target = enemies.find(e => {
+                        const dist = Math.hypot(e.x - x, e.y - y);
+                        return dist < range;
+                    });
+
+                    if (target) {
+                        projectiles.push(new Projectile(x, y, target, this.getDamage(), this.type));
+                        this.shootCooldown = this.type === 'turret' ? 25 : this.type === 'cannon' ? 50 : 35;
+                        
+                        if (this.type === 'laser') {
+                            game.energy -= this.energyCost;
+                        }
+                    }
+                }
+            }
+        }
+
+        class Enemy {
+            constructor(wave) {
+                this.x = canvas.width;
+                this.y = Math.random() * (game.unlockedRows * GRID_SIZE);
+                this.speed = 0.8 + wave * 0.08;
+                this.health = 30 + wave * 8;
+                this.maxHealth = this.health;
+                this.size = 12 + Math.min(wave, 10) * 0.5;
+                this.reward = 12 + wave * 3;
+                this.type = Math.random() < 0.7 ? 'normal' : Math.random() < 0.5 ? 'fast' : 'tank';
+                
+                if (this.type === 'fast') {
+                    this.speed *= 1.8;
+                    this.health *= 0.6;
+                    this.maxHealth = this.health;
+                    this.reward *= 1.2;
+                } else if (this.type === 'tank') {
+                    this.speed *= 0.6;
+                    this.health *= 2;
+                    this.maxHealth = this.health;
+                    this.reward *= 1.5;
+                    this.size *= 1.3;
+                }
+            }
+
+            draw() {
+                const color = this.type === 'fast' ? '#ff6b6b' : this.type === 'tank' ? '#4a4a4a' : '#e94560';
+                
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                const eyeColor = this.type === 'tank' ? '#ff0000' : '#8b1a2e';
+                ctx.fillStyle = eyeColor;
+                ctx.beginPath();
+                ctx.arc(this.x - this.size * 0.3, this.y - this.size * 0.3, this.size * 0.25, 0, Math.PI * 2);
+                ctx.arc(this.x + this.size * 0.3, this.y - this.size * 0.3, this.size * 0.25, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.strokeStyle = eyeColor;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y + this.size * 0.2, this.size * 0.4, 0, Math.PI);
+                ctx.stroke();
+                
+                const healthPercent = this.health / this.maxHealth;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.fillRect(this.x - this.size, this.y - this.size - 8, this.size * 2, 4);
+                ctx.fillStyle = healthPercent > 0.5 ? '#4ecca3' : healthPercent > 0.25 ? '#ffa500' : '#e94560';
+                ctx.fillRect(this.x - this.size, this.y - this.size - 8, this.size * 2 * healthPercent, 4);
+            }
+
+            update() {
+                const gridX = Math.floor(this.x / GRID_SIZE);
+                const gridY = Math.floor(this.y / GRID_SIZE);
+                
+                let blocked = false;
+                if (gridX >= 0 && gridX < MAX_GRID_COLS && gridY >= 0 && gridY < MAX_GRID_ROWS) {
+                    const building = grid[gridY][gridX];
+                    if (building && building.type === 'wall') {
+                        blocked = true;
+                        building.health -= 0.3;
+                        if (building.health <= 0) {
+                            grid[gridY][gridX] = null;
+                            for (let i = 0; i < 10; i++) {
+                                particles.push(new Particle(
+                                    gridX * GRID_SIZE + GRID_SIZE/2,
+                                    gridY * GRID_SIZE + GRID_SIZE/2,
+                                    '#8b7355'
+                                ));
+                            }
+                        }
+                    }
+                }
+
+                if (!blocked) {
+                    this.x -= this.speed;
+                }
+
+                if (this.x < base.gridX * GRID_SIZE + GRID_SIZE) {
+                    game.health -= 5;
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        class Projectile {
+            constructor(x, y, target, damage, type) {
+                this.x = x;
+                this.y = y;
+                this.target = target;
+                this.damage = damage;
+                this.type = type;
+                this.speed = type === 'laser' ? 12 : type === 'turret' ? 10 : 6;
+                this.trail = [];
+            }
+
+            draw() {
+                if (this.type === 'laser') {
+                    ctx.strokeStyle = '#9b59b6';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y);
+                    for (const pos of this.trail) {
+                        ctx.lineTo(pos.x, pos.y);
+                    }
+                    ctx.stroke();
+                    
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.type === 'cannon') {
+                    ctx.fillStyle = '#ff5c78';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#ffd700';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            update() {
+                if (!this.target || this.target.health <= 0) return true;
+
+                this.trail.push({ x: this.x, y: this.y });
+                if (this.trail.length > 5) this.trail.shift();
+
+                const dx = this.target.x - this.x;
+                const dy = this.target.y - this.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist < this.speed) {
+                    this.target.health -= this.damage;
+                    if (this.target.health <= 0) {
+                        game.gold += this.target.reward;
+                        enemies.splice(enemies.indexOf(this.target), 1);
+                        
+                        for (let i = 0; i < 15; i++) {
+                            particles.push(new Particle(this.target.x, this.target.y, '#e94560'));
+                        }
+                    }
+                    
+                    for (let i = 0; i < 5; i++) {
+                        particles.push(new Particle(this.x, this.y, '#ffd700'));
+                    }
+                    return true;
+                }
+
+                this.x += (dx / dist) * this.speed;
+                this.y += (dy / dist) * this.speed;
+                return false;
+            }
+        }
+
+        function drawBase() {
+            const x = base.gridX * GRID_SIZE;
+            const y = base.gridY * GRID_SIZE;
+            
+            ctx.fillStyle = '#2d8c6f';
+            ctx.fillRect(x, y, GRID_SIZE * 2, GRID_SIZE);
+            
+            ctx.fillStyle = '#4ecca3';
+            ctx.fillRect(x + 5, y + 5, GRID_SIZE * 2 - 10, GRID_SIZE - 10);
+            
+            ctx.fillStyle = '#1a5c48';
+            ctx.fillRect(x + GRID_SIZE - 8, y + 10, 16, GRID_SIZE - 15);
+            
+            ctx.fillStyle = '#ffd700';
+            ctx.fillRect(x + 10, y + 10, 8, 8);
+            ctx.fillRect(x + GRID_SIZE + 20, y + 10, 8, 8);
+            
+            ctx.strokeStyle = '#4ecca3';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x + GRID_SIZE * 2 - 5, y);
+            ctx.lineTo(x + GRID_SIZE * 2 - 5, y - 20);
+            ctx.stroke();
+            
+            ctx.fillStyle = '#e94560';
+            ctx.beginPath();
+            ctx.moveTo(x + GRID_SIZE * 2 - 5, y - 20);
+            ctx.lineTo(x + GRID_SIZE * 2 - 5, y - 10);
+            ctx.lineTo(x + GRID_SIZE * 2 - 15, y - 15);
+            ctx.fill();
+        }
+
+        function drawGrid() {
+            // Draw unlocked grid
+            ctx.strokeStyle = 'rgba(78, 204, 163, 0.2)';
+            ctx.lineWidth = 1;
+            
+            for (let i = 0; i <= game.unlockedCols; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * GRID_SIZE, 0);
+                ctx.lineTo(i * GRID_SIZE, game.unlockedRows * GRID_SIZE);
+                ctx.stroke();
+            }
+            
+            for (let i = 0; i <= game.unlockedRows; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, i * GRID_SIZE);
+                ctx.lineTo(game.unlockedCols * GRID_SIZE, i * GRID_SIZE);
+                ctx.stroke();
+            }
+            
+            // Draw locked grid areas
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+            
+            // Right locked area
+            if (game.unlockedCols < MAX_GRID_COLS) {
+                ctx.fillRect(game.unlockedCols * GRID_SIZE, 0, 
+                    (MAX_GRID_COLS - game.unlockedCols) * GRID_SIZE, 
+                    game.unlockedRows * GRID_SIZE);
+                
+                // Draw lock icons
+                ctx.fillStyle = '#555';
+                ctx.font = '30px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const lockX = (game.unlockedCols + (MAX_GRID_COLS - game.unlockedCols) / 2) * GRID_SIZE;
+                const lockY = (game.unlockedRows / 2) * GRID_SIZE;
+                ctx.fillText('🔒', lockX, lockY);
+            }
+            
+            // Bottom locked area
+            if (game.unlockedRows < MAX_GRID_ROWS) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(0, game.unlockedRows * GRID_SIZE, 
+                    game.unlockedCols * GRID_SIZE, 
+                    (MAX_GRID_ROWS - game.unlockedRows) * GRID_SIZE);
+                
+                ctx.fillStyle = '#555';
+                const lockX2 = (game.unlockedCols / 2) * GRID_SIZE;
+                const lockY2 = (game.unlockedRows + (MAX_GRID_ROWS - game.unlockedRows) / 2) * GRID_SIZE;
+                ctx.fillText('🔒', lockX2, lockY2);
+            }
+            
+            // Corner locked area
+            if (game.unlockedCols < MAX_GRID_COLS && game.unlockedRows < MAX_GRID_ROWS) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(game.unlockedCols * GRID_SIZE, game.unlockedRows * GRID_SIZE,
+                    (MAX_GRID_COLS - game.unlockedCols) * GRID_SIZE,
+                    (MAX_GRID_ROWS - game.unlockedRows) * GRID_SIZE);
+            }
+        }
+
+        function expandGrid() {
+            const expandCost = 200;
+            if (game.gold < expandCost) return;
+            
+            game.gold -= expandCost;
+            
+            // Alternate between expanding columns and rows
+            if (game.unlockedCols < MAX_GRID_COLS && game.unlockedRows < MAX_GRID_ROWS) {
+                if (game.unlockedCols <= game.unlockedRows) {
+                    game.unlockedCols = Math.min(game.unlockedCols + 3, MAX_GRID_COLS);
+                } else {
+                    game.unlockedRows = Math.min(game.unlockedRows + 2, MAX_GRID_ROWS);
+                }
+            } else if (game.unlockedCols < MAX_GRID_COLS) {
+                game.unlockedCols = Math.min(game.unlockedCols + 3, MAX_GRID_COLS);
+            } else if (game.unlockedRows < MAX_GRID_ROWS) {
+                game.unlockedRows = Math.min(game.unlockedRows + 2, MAX_GRID_ROWS);
+            }
+            
+            updateGridSize();
+        }
+
+        function updateGridSize() {
+            document.getElementById('gridSize').textContent = `${game.unlockedCols}x${game.unlockedRows}`;
+            
+            // Disable expand button if at max
+            const expandBtn = document.getElementById('expandBtn');
+            if (game.unlockedCols >= MAX_GRID_COLS && game.unlockedRows >= MAX_GRID_ROWS) {
+                expandBtn.disabled = true;
+                expandBtn.querySelector('.btn-icon').textContent = '✓';
+                expandBtn.childNodes[2].textContent = ' Max Size';
+            }
+        }
+
+        function startWave() {
+            if (game.waveActive) return;
+            game.wave++;
+            game.waveActive = true;
+            
+            const enemyCount = 8 + game.wave * 4;
+            let spawned = 0;
+            
+            const spawnInterval = setInterval(() => {
+                enemies.push(new Enemy(game.wave));
+                spawned++;
+                if (spawned >= enemyCount) {
+                    clearInterval(spawnInterval);
+                }
+            }, 800);
+        }
+
+        function openUpgrade(building) {
+            game.selectedBuilding = building;
+            const panel = document.getElementById('upgradePanel');
+            const nameEl = document.getElementById('upgradeName');
+            const infoEl = document.getElementById('upgradeInfo');
+            const buttonsEl = document.getElementById('upgradeButtons');
+            
+            const icon = building.type === 'wall' ? '🧱' : building.type === 'mine' ? '⛏️' : 
+                         building.type === 'generator' ? '⚡' : building.type === 'turret' ? '🔫' :
+                         building.type === 'cannon' ? '💥' : '⚡';
+            
+            nameEl.textContent = `${icon} ${building.type.toUpperCase()} - Level ${building.level}`;
+            
+            let info = '';
+            if (building.type === 'wall') {
+                info = `Health: ${building.maxHealth}`;
+            } else if (building.type === 'generator') {
+                info = `⚡ Energy Production: +${building.energyProduction}/wave`;
+            } else if (building.type === 'mine') {
+                info = `💰 Gold Production: +${building.goldProduction}/wave`;
+            } else {
+                info = `💥 Damage: ${building.getDamage()} | 📏 Range: ${building.getRange()}`;
+            }
+            infoEl.textContent = info;
+            
+            buttonsEl.innerHTML = '';
+            
+            if (building.level < 5) {
+                const upgradeCost = building.getUpgradeCost();
+                const upgradeBtn = document.createElement('button');
+                upgradeBtn.className = 'upgrade-btn';
+                upgradeBtn.textContent = `⬆️ Upgrade to Level ${building.level + 1} (${upgradeCost}g)`;
+                upgradeBtn.disabled = game.gold < upgradeCost;
+                upgradeBtn.onclick = () => {
+                    if (game.gold >= upgradeCost) {
+                        game.gold -= upgradeCost;
+                        building.level++;
+                        building.maxHealth = building.getMaxHealth();
+                        building.health = building.maxHealth;
+                        if (building.type === 'generator') {
+                            building.energyProduction = 5 * building.level;
+                        }
+                        if (building.type === 'mine') {
+                            building.goldProduction = 5 * building.level;
+                        }
+                        closeUpgrade();
+                    }
+                };
+                buttonsEl.appendChild(upgradeBtn);
+            } else {
+                const maxText = document.createElement('p');
+                maxText.style.color = '#ffd700';
+                maxText.style.fontWeight = 'bold';
+                maxText.style.margin = '10px 0';
+                maxText.textContent = '⭐ MAX LEVEL REACHED ⭐';
+                buttonsEl.appendChild(maxText);
+            }
+            
+            const sellBtn = document.createElement('button');
+            sellBtn.className = 'upgrade-btn';
+            sellBtn.style.background = 'linear-gradient(135deg, #e94560, #c73850)';
+            sellBtn.style.color = 'white';
+            const sellAmount = Math.floor(building.getUpgradeCost() * 0.6);
+            sellBtn.textContent = `💰 Sell Building (+${sellAmount}g)`;
+            sellBtn.onclick = () => {
+                game.gold += sellAmount;
+                grid[building.gridY][building.gridX] = null;
+                closeUpgrade();
+            };
+            buttonsEl.appendChild(sellBtn);
+            
+            panel.style.display = 'block';
+        }
+
+        function closeUpgrade() {
+            document.getElementById('upgradePanel').style.display = 'none';
+            game.selectedBuilding = null;
+        }
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawGrid();
+            drawBase();
+            
+            for (let y = 0; y < MAX_GRID_ROWS; y++) {
+                for (let x = 0; x < MAX_GRID_COLS; x++) {
+                    if (grid[y][x]) {
+                        grid[y][x].update();
+                        grid[y][x].draw();
+                    }
+                }
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                if (enemies[i].update()) {
+                    enemies.splice(i, 1);
+                } else {
+                    enemies[i].draw();
+                }
+            }
+
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                if (projectiles[i].update()) {
+                    projectiles.splice(i, 1);
+                } else {
+                    projectiles[i].draw();
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                if (particles[i].update()) {
+                    particles.splice(i, 1);
+                } else {
+                    particles[i].draw();
+                }
+            }
+
+            if (game.waveActive && enemies.length === 0) {
+                game.waveActive = false;
+                game.gold += 50 + game.wave * 10;
+                
+                let energyGenerated = 0;
+                let goldGenerated = 0;
+                for (let y = 0; y < MAX_GRID_ROWS; y++) {
+                    for (let x = 0; x < MAX_GRID_COLS; x++) {
+                        if (grid[y][x]) {
+                            if (grid[y][x].type === 'generator') {
+                                energyGenerated += grid[y][x].energyProduction;
+                            }
+                            if (grid[y][x].type === 'mine') {
+                                goldGenerated += grid[y][x].goldProduction;
+                            }
+                        }
+                    }
+                }
+                game.gold += goldGenerated;
+                game.energy = Math.min(game.maxEnergy + energyGenerated, game.maxEnergy + energyGenerated);
+                game.maxEnergy = 10 + energyGenerated;
+            }
+
+            document.getElementById('health').textContent = Math.max(0, Math.floor(game.health));
+            document.getElementById('gold').textContent = Math.floor(game.gold);
+            document.getElementById('energy').textContent = `${Math.floor(game.energy)}/${Math.floor(game.maxEnergy)}`;
+            document.getElementById('wave').textContent = game.wave;
+            document.getElementById('enemies').textContent = enemies.length;
+
+            if (game.health <= 0) {
+                document.getElementById('finalWave').textContent = 
+                    `You survived ${game.wave} waves!\nFinal Score: ${game.gold} gold collected`;
+                document.getElementById('gameOver').style.display = 'block';
+                return;
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const gridX = Math.floor(x / GRID_SIZE);
+            const gridY = Math.floor(y / GRID_SIZE);
+
+            if (gridX < 0 || gridX >= game.unlockedCols || gridY < 0 || gridY >= game.unlockedRows) return;
+
+            if (grid[gridY] && grid[gridY][gridX]) {
+                openUpgrade(grid[gridY][gridX]);
+                return;
+            }
+
+            if (!game.selectedBuild) return;
+            
+            // Only block building on the base itself (first 2 columns where base is)
+            if (gridX <= 1 && gridY >= base.gridY && gridY <= base.gridY) return;
+
+            const cost = parseInt(document.querySelector(`[data-type="${game.selectedBuild}"]`).dataset.cost);
+            
+            if (game.gold >= cost && !grid[gridY][gridX]) {
+                grid[gridY][gridX] = new Building(gridX, gridY, game.selectedBuild);
+                game.gold -= cost;
+                game.selectedBuild = null;
+                document.querySelectorAll('.build-btn[data-type]').forEach(b => b.classList.remove('selected'));
+            }
+        });
+
+        document.querySelectorAll('.build-btn[data-type]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const type = btn.dataset.type;
+                if (game.selectedBuild === type) {
+                    game.selectedBuild = null;
+                    btn.classList.remove('selected');
+                } else {
+                    game.selectedBuild = type;
+                    document.querySelectorAll('.build-btn[data-type]').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                }
+            });
+        });
+
+        document.getElementById('startWave').addEventListener('click', startWave);
+        document.getElementById('expandBtn').addEventListener('click', expandGrid);
+        
+        document.getElementById('rangeToggle').addEventListener('click', () => {
+            game.showRanges = !game.showRanges;
+        });
+
+        updateGridSize();
+        game.energy = game.maxEnergy;
+        gameLoop();
+    </script>
+</body>
+</html>
